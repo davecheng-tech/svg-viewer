@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVG Grid Viewer</title>
+<meta name="description" content="Upload a laser-cutting SVG and examine it against a 1mm grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root{
+    --bg:#f6f4f0;
+    --panel:#ffffff;
+    --panel-2:#efece6;
+    --border:#ddd8cf;
+    --text:#18181b;
+    --text-dim:#6b6b74;
+    --accent:#c9660a;
+    --accent-ink:#ffffff;
+    --good:#1f8a4c;
+    --good-bg:#e5f5ea;
+    --bad:#c73a2b;
+    --bad-bg:#fbe8e5;
+    --warn:#8a6a00;
+    --warn-bg:#fdf3d7;
+    --stage:#ffffff;
+    --grid-minor:#dfe6ef;
+    --grid-major:#aebdd0;
+    --grid-bold:#7c90a8;
+    --axis:#6f7f96;
+    --art:#15314f;
+    --doc-edge:#b9a48a;
+    --measure:#0f7b8a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#121214;
+      --panel:#1b1b1f;
+      --panel-2:#232329;
+      --border:#323238;
+      --text:#f2f1ee;
+      --text-dim:#9d9da6;
+      --accent:#ffb454;
+      --accent-ink:#1a1200;
+      --good:#6bcf8f;
+      --good-bg:#173023;
+      --bad:#ff7a6b;
+      --bad-bg:#331917;
+      --warn:#e8c360;
+      --warn-bg:#302612;
+      --stage:#101318;
+      --grid-minor:#232c38;
+      --grid-major:#36455a;
+      --grid-bold:#4f6480;
+      --axis:#5f748f;
+      --art:#9fd0ff;
+      --doc-edge:#6a5a45;
+      --measure:#4fd0e0;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#121214;
+    --panel:#1b1b1f;
+    --panel-2:#232329;
+    --border:#323238;
+    --text:#f2f1ee;
+    --text-dim:#9d9da6;
+    --accent:#ffb454;
+    --accent-ink:#1a1200;
+    --good:#6bcf8f;
+    --good-bg:#173023;
+    --bad:#ff7a6b;
+    --bad-bg:#331917;
+    --warn:#e8c360;
+    --warn-bg:#302612;
+    --stage:#101318;
+    --grid-minor:#232c38;
+    --grid-major:#36455a;
+    --grid-bold:#4f6480;
+    --axis:#5f748f;
+    --art:#9fd0ff;
+    --doc-edge:#6a5a45;
+    --measure:#4fd0e0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    padding-inline:16px;
+    padding-block:28px 40px;
+  }
+  .wrap{max-width:1100px;margin:0 auto;}
+  h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;margin:0;}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;}
+  header.top{display:flex;flex-direction:column;gap:4px;margin-bottom:22px;}
+  header.top h1{font-size:clamp(26px,5vw,36px);letter-spacing:-0.02em;}
+  header.top p{margin:0;color:var(--text-dim);font-size:14.5px;max-width:68ch;}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:24px;
+  }
+  .hidden{display:none !important;}
+
+  /* ---- upload screen ---- */
+  .drop{
+    border:2px dashed var(--border);
+    border-radius:18px;
+    padding:44px 24px;
+    text-align:center;
+    background:var(--panel);
+    transition:border-color .15s, background .15s;
+  }
+  .drop.over{border-color:var(--accent);background:var(--panel-2);}
+  .drop h2{font-size:20px;margin-bottom:8px;}
+  .drop p{color:var(--text-dim);font-size:14.5px;margin:0 auto 18px;max-width:52ch;}
+  .btn{
+    font:inherit;
+    font-weight:600;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    border-radius:10px;
+    padding:9px 14px;
+    cursor:pointer;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;}
+  .btn.on{background:var(--accent);color:var(--accent-ink);border-color:transparent;}
+  .btn.icon{padding:9px 12px;}
+  .steps{margin:22px auto 0;max-width:60ch;text-align:left;color:var(--text-dim);font-size:14px;line-height:1.6;}
+  .steps strong{color:var(--text);}
+
+  /* ---- viewer ---- */
+  .bar{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+    margin-bottom:12px;
+  }
+  .bar .spacer{flex:1 1 auto;}
+  .filename{
+    font-size:14px;
+    font-weight:600;
+    max-width:36ch;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .zoomread{
+    min-width:7.5ch;
+    text-align:center;
+    font-size:13px;
+    color:var(--text-dim);
+  }
+  .stagewrap{
+    position:relative;
+    border:1px solid var(--border);
+    border-radius:16px;
+    overflow:hidden;
+    background:var(--stage);
+  }
+  #stage{
+    display:block;
+    width:100%;
+    height:min(74vh,720px);
+    touch-action:none;
+    cursor:grab;
+    background:var(--stage);
+  }
+  #stage.dragging{cursor:grabbing;}
+  #stage.measuring{cursor:crosshair;}
+  #gridMinor{stroke:var(--grid-minor);}
+  #gridMajor{stroke:var(--grid-major);}
+  #gridBold{stroke:var(--grid-bold);}
+  #axes{stroke:var(--axis);}
+  .gridline{fill:none;stroke-width:1;vector-effect:non-scaling-stroke;}
+  #docEdge{fill:none;stroke:var(--doc-edge);stroke-width:1.5;stroke-dasharray:7 5;vector-effect:non-scaling-stroke;}
+  #bboxEdge{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 4;vector-effect:non-scaling-stroke;}
+  #art *{vector-effect:non-scaling-stroke;}
+  /* Tinkercad exports 0.001mm hairlines, which render as nothing: give every
+     line a fixed on-screen width that does not change with zoom. */
+  #art *{stroke-width:1.25 !important;}
+  #art.recolour *:not([stroke="none"]){stroke:var(--art) !important;}
+  #art.recolour [fill]:not([fill="none"]){fill:var(--art) !important;fill-opacity:.14;}
+  .mline{stroke:var(--measure);stroke-width:1.5;vector-effect:non-scaling-stroke;fill:none;}
+  .mdot{fill:var(--measure);}
+
+  .overlay{
+    position:absolute;
+    pointer-events:none;
+    font-size:12px;
+  }
+  .readout{
+    left:10px;bottom:10px;
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:6px 9px;
+    color:var(--text-dim);
+  }
+  .readout b{color:var(--text);font-weight:600;}
+  .scalebar{
+    right:10px;bottom:10px;
+    display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+    color:var(--text-dim);
+    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:6px 9px;
+  }
+  .scalebar .ruler{
+    height:7px;
+    border:1px solid var(--text-dim);
+    border-top:none;
+    background:transparent;
+  }
+  .hint{
+    right:10px;top:10px;
+    color:var(--text-dim);
+    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:5px 9px;
+  }
+
+  .panels{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:14px;
+    margin-top:14px;
+  }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:16px 18px;
+  }
+  .panel h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin-bottom:10px;}
+  dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13.5px;}
+  dl.kv dt{color:var(--text-dim);}
+  dl.kv dd{margin:0;text-align:right;font-family:'IBM Plex Mono',ui-monospace,monospace;}
+  ul.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13.5px;}
+  ul.checks li{display:flex;gap:8px;align-items:flex-start;}
+  ul.checks .tag{
+    flex:0 0 auto;
+    font-size:11px;font-weight:700;letter-spacing:.04em;
+    border-radius:5px;padding:2px 6px;margin-top:1px;
+  }
+  .tag.ok{background:var(--good-bg);color:var(--good);}
+  .tag.warn{background:var(--warn-bg);color:var(--warn);}
+  .tag.info{background:var(--panel-2);color:var(--text-dim);}
+  .err{
+    background:var(--bad-bg);
+    color:var(--bad);
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:13.5px;
+    margin-top:14px;
+  }
+  footer.foot{margin-top:26px;color:var(--text-dim);font-size:12.5px;}
+  @media (max-width:560px){
+    .filename{max-width:18ch;}
+    #stage{height:62vh;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>SVG Grid Viewer</h1>
+    <p>Upload the SVG you exported from Tinkercad and check it against a millimetre grid — 1&nbsp;mm squares, with a darker line every 10&nbsp;mm. Zoom and pan to inspect it. Your file stays on this device; nothing is uploaded.</p>
+  </header>
+
+  <!-- ============ upload ============ -->
+  <section id="screenUpload">
+    <div class="drop" id="drop">
+      <h2>Drop your SVG here</h2>
+      <p>Or choose a file from your computer. Only <span class="mono">.svg</span> files exported from Tinkercad are expected, but any SVG will open.</p>
+      <button class="btn primary" id="pick">Choose SVG file&hellip;</button>
+      <input type="file" id="file" accept=".svg,image/svg+xml" class="hidden">
+      <div class="steps">
+        <strong>Exporting from Tinkercad:</strong> open your design, then
+        <span class="mono">Export &rsaquo; For Lasercutting &rsaquo; SVG</span>.
+        The download lands in your Downloads folder with a name like
+        <span class="mono">Shadow Box 110 x 90.svg</span>.
+      </div>
+    </div>
+    <div id="uploadErr" class="err hidden"></div>
+  </section>
+
+  <!-- ============ viewer ============ -->
+  <section id="screenView" class="hidden">
+    <div class="bar">
+      <span class="filename mono" id="fname">file.svg</span>
+      <span class="spacer"></span>
+      <button class="btn icon" id="zoomOut" title="Zoom out (−)">&minus;</button>
+      <span class="zoomread mono" id="zoomRead">1.00 px/mm</span>
+      <button class="btn icon" id="zoomIn" title="Zoom in (+)">&plus;</button>
+      <button class="btn" id="fit" title="Fit the whole drawing (F)">Fit all</button>
+      <button class="btn" id="fitWidth" title="Fill the view with the drawing's width (W)">Fit width</button>
+      <button class="btn on" id="toggleGrid" title="Show/hide grid (G)">Grid</button>
+      <button class="btn on" id="toggleColour" title="Use high-contrast lines instead of the file's own colours">Contrast</button>
+      <button class="btn" id="toggleMeasure" title="Measure between two points (M)">Measure</button>
+      <button class="btn" id="newFile">New file</button>
+    </div>
+
+    <div class="stagewrap">
+      <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="SVG drawing on a millimetre grid">
+        <g id="gridLayer">
+          <path id="gridMinor" class="gridline"></path>
+          <path id="gridMajor" class="gridline"></path>
+          <path id="gridBold" class="gridline"></path>
+          <path id="axes" class="gridline"></path>
+        </g>
+        <rect id="docEdge"></rect>
+        <g id="art" class="recolour"></g>
+        <rect id="bboxEdge" class="hidden"></rect>
+        <g id="measureLayer"></g>
+      </svg>
+      <div class="overlay readout">
+        <span>cursor <b class="mono" id="curRead">—</b></span>
+        <span id="measureRead" class="hidden">distance <b class="mono" id="distRead">—</b></span>
+      </div>
+      <div class="overlay scalebar">
+        <div class="ruler" id="scaleRuler" style="width:80px"></div>
+        <span class="mono" id="scaleLabel">10 mm</span>
+      </div>
+      <div class="overlay hint" id="hint">scroll to zoom &middot; drag to pan</div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <h3>Drawing size</h3>
+        <dl class="kv">
+          <dt>Artwork width</dt><dd id="sWidth">—</dd>
+          <dt>Artwork height</dt><dd id="sHeight">—</dd>
+          <dt>Document size</dt><dd id="sDoc">—</dd>
+          <dt>Units in file</dt><dd id="sUnits">—</dd>
+          <dt>Cut line length</dt><dd id="sLength">—</dd>
+        </dl>
+      </div>
+      <div class="panel">
+        <h3>File contents</h3>
+        <dl class="kv">
+          <dt>Shapes</dt><dd id="sShapes">—</dd>
+          <dt>Separate outlines</dt><dd id="sSub">—</dd>
+          <dt>Stroke colours</dt><dd id="sStroke">—</dd>
+          <dt>File size</dt><dd id="sSize">—</dd>
+        </dl>
+      </div>
+      <div class="panel">
+        <h3>Checks</h3>
+        <ul class="checks" id="checks"></ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">Read-only viewer — your file is never changed, saved or uploaded. Built for TAS1O.</footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const $ = id => document.getElementById(id);
+
+  const stage = $('stage');
+  const art = $('art');
+  const docEdge = $('docEdge');
+  const bboxEdge = $('bboxEdge');
+  const measureLayer = $('measureLayer');
+
+  // ---- view state (viewBox is in millimetres) ----
+  const view = {x:0, y:0, w:100, h:100};
+  let showGrid = true, measureMode = false;
+  let docRect = null;          // {x,y,w,h} in mm
+  let artBox = null;           // {x,y,w,h} in mm
+  let mPoints = [];            // measure clicks, in mm
+
+  // ================= unit handling =================
+  const UNIT_MM = {mm:1, cm:10, m:1000, in:25.4, pt:25.4/72, pc:25.4/6, px:25.4/96, q:0.25, '':25.4/96};
+
+  function parseLength(v){
+    if(v == null) return null;
+    const m = String(v).trim().match(/^(-?[\d.]+(?:e[-+]?\d+)?)\s*(mm|cm|m|in|pt|pc|px|q|%)?$/i);
+    if(!m) return null;
+    const unit = (m[2] || '').toLowerCase();
+    if(unit === '%') return null;
+    return {value: parseFloat(m[1]), unit: unit, mm: parseFloat(m[1]) * UNIT_MM[unit]};
+  }
+
+  function parseViewBox(v){
+    if(!v) return null;
+    const p = String(v).trim().split(/[\s,]+/).map(Number);
+    if(p.length !== 4 || p.some(n => !isFinite(n)) || p[2] <= 0 || p[3] <= 0) return null;
+    return {x:p[0], y:p[1], w:p[2], h:p[3]};
+  }
+
+  // ================= sanitising =================
+  // The file is a student's own export, but it is still untrusted markup being
+  // injected into this page: drop anything that could execute or phone home.
+  const DROP_TAGS = new Set(['script','foreignobject','iframe','audio','video','animate','animatetransform','animatemotion','set','handler']);
+
+  function sanitize(node){
+    const kill = [];
+    node.querySelectorAll('*').forEach(el => {
+      const tag = el.localName.toLowerCase();
+      if(DROP_TAGS.has(tag)){ kill.push(el); return; }
+      for(const attr of Array.from(el.attributes)){
+        const name = attr.name.toLowerCase();
+        const val = attr.value;
+        if(name.startsWith('on')){ el.removeAttribute(attr.name); continue; }
+        if(name === 'href' || name === 'xlink:href' || name === 'src'){
+          // only same-document references survive
+          if(!/^#/.test(val.trim())) el.removeAttribute(attr.name);
+          continue;
+        }
+        if(/url\s*\(\s*['"]?\s*(?!#)/i.test(val) && /^(style|fill|stroke|filter|mask|clip-path)$/.test(name)){
+          el.removeAttribute(attr.name);
+        }
+        if(name === 'style' && /expression|javascript:/i.test(val)) el.removeAttribute(attr.name);
+      }
+    });
+    kill.forEach(el => el.remove());
+    return node;
+  }
+
+  // ================= loading =================
+  function loadText(text, name, bytes){
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    if(doc.querySelector('parsererror') || !doc.documentElement || doc.documentElement.localName !== 'svg'){
+      throw new Error("That file isn't a readable SVG. Re-export it from Tinkercad with Export › For Lasercutting › SVG.");
+    }
+    const root = doc.documentElement;
+
+    const vb = parseViewBox(root.getAttribute('viewBox'));
+    const wAttr = parseLength(root.getAttribute('width'));
+    const hAttr = parseLength(root.getAttribute('height'));
+
+    // Scale from the file's user units to millimetres.
+    let sx, sy, unitNote;
+    if(vb && wAttr && hAttr){
+      sx = wAttr.mm / vb.w;
+      sy = hAttr.mm / vb.h;
+      unitNote = (wAttr.unit || 'px') + (Math.abs(sx - 1) < 1e-6 ? ' (1 unit = 1 mm)' : '');
+    }else if(wAttr && hAttr && !vb){
+      sx = sy = UNIT_MM[wAttr.unit || ''];
+      unitNote = (wAttr.unit || 'px');
+    }else{
+      sx = sy = UNIT_MM['']; // bare user units: treat as CSS px
+      unitNote = 'px (assumed)';
+    }
+    if(!isFinite(sx) || sx <= 0) sx = 1;
+    if(!isFinite(sy) || sy <= 0) sy = 1;
+
+    // Move the drawing into our stage, scaled into millimetre space. Keeping the
+    // file's own coordinates (rather than re-origining) means the grid lines up
+    // with the numbers a student sees in Tinkercad.
+    art.textContent = '';
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('transform', 'scale(' + sx + ',' + sy + ')');
+    for(const child of Array.from(root.childNodes)){
+      const tag = child.nodeType === 1 ? child.localName.toLowerCase() : '';
+      if(tag === 'title' || tag === 'desc' || tag === 'metadata') continue;
+      g.appendChild(doc.importNode(child, true));
+    }
+    sanitize(g);
+    art.appendChild(g);
+
+    // Document rectangle, in mm.
+    if(vb && wAttr && hAttr){
+      docRect = {x: vb.x * sx, y: vb.y * sy, w: wAttr.mm, h: hAttr.mm};
+    }else if(wAttr && hAttr){
+      docRect = {x:0, y:0, w: wAttr.mm, h: hAttr.mm};
+    }else{
+      docRect = null;
+    }
+
+    // getBBox only reports real numbers once the element is laid out, so the
+    // viewer has to be on screen before we measure anything.
+    $('screenUpload').classList.add('hidden');
+    $('screenView').classList.remove('hidden');
+
+    let bb;
+    try{ bb = art.getBBox(); }catch(e){ bb = null; }
+    if(!bb || (bb.width === 0 && bb.height === 0 && !docRect)){
+      throw new Error('That SVG has no visible shapes in it. Check the export in Tinkercad and try again.');
+    }
+    artBox = bb && (bb.width || bb.height) ? {x:bb.x, y:bb.y, w:bb.width, h:bb.height} : Object.assign({}, docRect);
+
+    $('fname').textContent = name;
+    describe(g, {unitNote, bytes, sx, sy});
+    showView();
+    fit();
+  }
+
+  function showView(){
+    if(docRect){
+      docEdge.setAttribute('x', docRect.x);
+      docEdge.setAttribute('y', docRect.y);
+      docEdge.setAttribute('width', docRect.w);
+      docEdge.setAttribute('height', docRect.h);
+      docEdge.classList.remove('hidden');
+    }else{
+      docEdge.classList.add('hidden');
+    }
+    if(artBox){
+      bboxEdge.setAttribute('x', artBox.x);
+      bboxEdge.setAttribute('y', artBox.y);
+      bboxEdge.setAttribute('width', artBox.w);
+      bboxEdge.setAttribute('height', artBox.h);
+      bboxEdge.classList.remove('hidden');
+    }
+  }
+
+  // ================= stats & checks =================
+  const SHAPE_TAGS = ['path','line','polyline','polygon','rect','circle','ellipse'];
+
+  function fmt(n, dp){
+    if(!isFinite(n)) return '—';
+    const d = dp == null ? 2 : dp;
+    let out = n.toFixed(d);
+    if(out.indexOf('.') >= 0) out = out.replace(/0+$/, '').replace(/\.$/, '');
+    return out;
+  }
+
+  function describe(g, meta){
+    const shapes = g.querySelectorAll(SHAPE_TAGS.join(','));
+    let subpaths = 0, cutLen = 0, strokes = new Set(), widths = new Set();
+    let filled = 0, unitScale = (meta.sx + meta.sy) / 2;
+
+    shapes.forEach(el => {
+      if(el.localName === 'path'){
+        const d = el.getAttribute('d') || '';
+        subpaths += (d.match(/[Mm]/g) || []).length;
+      }else{
+        subpaths += 1;
+      }
+      try{
+        if(typeof el.getTotalLength === 'function') cutLen += el.getTotalLength() * unitScale;
+      }catch(e){/* some shapes can't be measured; skip */}
+
+      // Read attributes, not computed style: the contrast toggle overrides
+      // computed stroke, which would report our colour instead of the file's.
+      const owner = el.closest('[stroke]');
+      const st = owner ? (owner.getAttribute('stroke') || '').trim() : '';
+      if(st && st !== 'none') strokes.add(st);
+      const wOwner = el.closest('[stroke-width]');
+      if(wOwner) widths.add((wOwner.getAttribute('stroke-width') || '').trim());
+      const fl = (el.getAttribute('fill') || '').trim();
+      if(fl && fl !== 'none' && fl !== 'transparent') filled++;
+    });
+
+    $('sWidth').textContent  = artBox ? fmt(artBox.w) + ' mm' : '—';
+    $('sHeight').textContent = artBox ? fmt(artBox.h) + ' mm' : '—';
+    $('sDoc').textContent    = docRect ? fmt(docRect.w) + ' × ' + fmt(docRect.h) + ' mm' : 'not stated';
+    $('sUnits').textContent  = meta.unitNote;
+    $('sLength').textContent = cutLen > 0 ? fmt(cutLen, 0) + ' mm' : '—';
+    $('sShapes').textContent = shapes.length;
+    $('sSub').textContent    = subpaths;
+    $('sStroke').textContent = strokes.size ? Array.from(strokes).slice(0,2).join(', ') + (strokes.size > 2 ? ' +' + (strokes.size - 2) : '') : 'none';
+    $('sSize').textContent   = meta.bytes != null ? fmt(meta.bytes / 1024, 0) + ' KB' : '—';
+
+    const checks = [];
+
+    if(Math.abs(meta.sx - 1) < 1e-6 && Math.abs(meta.sy - 1) < 1e-6){
+      checks.push(['ok', 'Units are real millimetres — what you see on the grid is actual size.']);
+    }else{
+      checks.push(['info', 'The file uses ' + meta.unitNote + '; sizes shown here are converted to millimetres.']);
+    }
+
+    if(docRect && artBox && (artBox.w > docRect.w + 0.01 || artBox.h > docRect.h + 0.01)){
+      checks.push(['warn', 'Some shapes sit outside the document edge (the dashed tan outline).']);
+    }
+
+    if(widths.size === 0){
+      checks.push(['info', 'No stroke width set in the file.']);
+    }else{
+      const hair = Array.from(widths).every(w => (parseFloat(w) || 0) <= 0.01);
+      if(hair) checks.push(['ok', 'Hairline strokes (' + Array.from(widths)[0] + ') — normal for a Tinkercad laser export, and what the cutter wants.']);
+      else checks.push(['info', 'Stroke width in file: ' + Array.from(widths).join(', ') + '.']);
+    }
+
+    if(filled > 0) checks.push(['warn', filled + ' shape' + (filled === 1 ? '' : 's') + ' ha' + (filled === 1 ? 's' : 've') + ' a fill colour. A laser cutter ignores fills — only the outlines are cut.']);
+    else checks.push(['ok', 'All shapes are outlines with no fill — correct for cutting.']);
+
+    if(g.querySelector('text,tspan')) checks.push(['warn', 'There is live text in this file. Text must be converted to outlines before cutting, or it may not cut at all.']);
+    if(g.querySelector('image')) checks.push(['warn', 'There is an embedded image in this file. Images are not cut lines.']);
+    if(subpaths === 1) checks.push(['info', 'One continuous outline. Most shadow box exports have one outline per panel.']);
+
+    const ul = $('checks');
+    ul.textContent = '';
+    checks.forEach(([kind, text]) => {
+      const li = document.createElement('li');
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + kind;
+      tag.textContent = kind === 'ok' ? 'OK' : kind === 'warn' ? 'CHECK' : 'FYI';
+      const span = document.createElement('span');
+      span.textContent = text;
+      li.append(tag, span);
+      ul.appendChild(li);
+    });
+  }
+
+  // ================= grid & view =================
+  function stageSize(){
+    const r = stage.getBoundingClientRect();
+    return {w: Math.max(1, r.width), h: Math.max(1, r.height)};
+  }
+
+  function pxPerMM(){ return stageSize().w / view.w; }
+
+  function applyView(){
+    const s = stageSize();
+    // keep the aspect ratio honest: height follows the pixel box
+    view.h = view.w * (s.h / s.w);
+    stage.setAttribute('viewBox', view.x + ' ' + view.y + ' ' + view.w + ' ' + view.h);
+    drawGrid();
+    drawScaleBar();
+    $('zoomRead').textContent = fmt(pxPerMM(), 2) + ' px/mm';
+  }
+
+  function linesPath(step, x0, y0, x1, y1){
+    const parts = [];
+    const sx = Math.ceil(x0 / step) * step;
+    const sy = Math.ceil(y0 / step) * step;
+    for(let x = sx; x <= x1; x += step) parts.push('M' + x + ' ' + y0 + 'V' + y1);
+    for(let y = sy; y <= y1; y += step) parts.push('M' + x0 + ' ' + y + 'H' + x1);
+    return parts.join('');
+  }
+
+  function drawGrid(){
+    const minor = $('gridMinor'), major = $('gridMajor'), bold = $('gridBold'), axes = $('axes');
+    if(!showGrid){
+      [minor, major, bold, axes].forEach(p => p.setAttribute('d', ''));
+      return;
+    }
+    const ppm = pxPerMM();
+    const pad = 2;
+    const x0 = view.x - pad, y0 = view.y - pad;
+    const x1 = view.x + view.w + pad, y1 = view.y + view.h + pad;
+
+    // Drop a level once its lines get closer than ~5 px apart, so the grid
+    // never turns into a solid wash (and never draws thousands of lines).
+    minor.setAttribute('d', ppm >= 5  ? linesPath(1,   x0, y0, x1, y1) : '');
+    major.setAttribute('d', ppm >= .5 ? linesPath(10,  x0, y0, x1, y1) : '');
+    bold .setAttribute('d', ppm >= .05? linesPath(100, x0, y0, x1, y1) : '');
+    axes .setAttribute('d', 'M0 ' + y0 + 'V' + y1 + 'M' + x0 + ' 0H' + x1);
+    axes.setAttribute('stroke-width', '1.6');
+  }
+
+  const SCALE_STEPS = [1,2,5,10,20,50,100,200,500,1000];
+  function drawScaleBar(){
+    const ppm = pxPerMM();
+    let mm = SCALE_STEPS[0];
+    for(const s of SCALE_STEPS){ mm = s; if(s * ppm >= 60) break; }
+    $('scaleRuler').style.width = Math.max(10, mm * ppm) + 'px';
+    $('scaleLabel').textContent = mm >= 1000 ? (mm / 1000) + ' m' : mm + ' mm';
+  }
+
+  function fit(){
+    const box = artBox || docRect || {x:0, y:0, w:100, h:100};
+    const s = stageSize();
+    const padFactor = 1.08;
+    const w = Math.max(box.w, 1) * padFactor;
+    const h = Math.max(box.h, 1) * padFactor;
+    // pick the dimension that constrains, then centre on the box
+    const viewW = Math.max(w, h * (s.w / s.h));
+    view.w = viewW;
+    view.h = viewW * (s.h / s.w);
+    view.x = box.x + box.w / 2 - view.w / 2;
+    view.y = box.y + box.h / 2 - view.h / 2;
+    applyView();
+  }
+
+  // Tinkercad shadow box exports are tall, narrow strips of panels: fitting the
+  // whole drawing leaves it a sliver, so offer a width fit and pan down instead.
+  function fitWidth(){
+    const box = artBox || docRect;
+    if(!box) return;
+    const s = stageSize();
+    view.w = Math.max(box.w, 1) * 1.06;
+    view.h = view.w * (s.h / s.w);
+    view.x = box.x + box.w / 2 - view.w / 2;
+    view.y = box.y - Math.max(box.h, 1) * 0.03;
+    applyView();
+  }
+
+  function zoomAt(factor, clientX, clientY){
+    const r = stage.getBoundingClientRect();
+    const cx = clientX == null ? r.left + r.width / 2 : clientX;
+    const cy = clientY == null ? r.top + r.height / 2 : clientY;
+    const fx = (cx - r.left) / r.width;
+    const fy = (cy - r.top) / r.height;
+    const mx = view.x + fx * view.w;
+    const my = view.y + fy * view.h;
+
+    const ppm = pxPerMM();
+    const target = ppm * factor;
+    const clamped = Math.min(600, Math.max(0.02, target));
+    const newW = stageSize().w / clamped;
+    const newH = newW * (stageSize().h / stageSize().w);
+
+    view.x = mx - fx * newW;
+    view.y = my - fy * newH;
+    view.w = newW;
+    view.h = newH;
+    applyView();
+  }
+
+  function toMM(clientX, clientY){
+    const r = stage.getBoundingClientRect();
+    return {
+      x: view.x + ((clientX - r.left) / r.width) * view.w,
+      y: view.y + ((clientY - r.top) / r.height) * view.h
+    };
+  }
+
+  // ================= measuring =================
+  function drawMeasure(){
+    measureLayer.textContent = '';
+    const r = 3 / pxPerMM();
+    mPoints.forEach(p => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', r);
+      c.setAttribute('class', 'mdot');
+      measureLayer.appendChild(c);
+    });
+    if(mPoints.length === 2){
+      const [a, b] = mPoints;
+      const l = document.createElementNS(SVG_NS, 'line');
+      l.setAttribute('x1', a.x); l.setAttribute('y1', a.y);
+      l.setAttribute('x2', b.x); l.setAttribute('y2', b.y);
+      l.setAttribute('class', 'mline');
+      measureLayer.appendChild(l);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      $('distRead').textContent = fmt(Math.hypot(dx, dy)) + ' mm  (dx ' + fmt(dx) + ', dy ' + fmt(dy) + ')';
+    }else{
+      $('distRead').textContent = mPoints.length ? 'click a second point' : 'click two points';
+    }
+  }
+
+  function setMeasure(on){
+    measureMode = on;
+    $('toggleMeasure').classList.toggle('on', on);
+    stage.classList.toggle('measuring', on);
+    $('measureRead').classList.toggle('hidden', !on);
+    $('hint').textContent = on ? 'click two points to measure' : 'scroll to zoom · drag to pan';
+    if(!on){ mPoints = []; measureLayer.textContent = ''; }
+    else drawMeasure();
+  }
+
+  // ================= pointer interaction =================
+  const pointers = new Map();
+  let dragged = false, pinchStart = null;
+
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, {x:e.clientX, y:e.clientY, downX:e.clientX, downY:e.clientY});
+    dragged = false;
+    if(pointers.size === 2){
+      const [a, b] = Array.from(pointers.values());
+      pinchStart = {dist: Math.hypot(a.x - b.x, a.y - b.y), w: view.w};
+    }
+    stage.classList.add('dragging');
+  });
+
+  stage.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if(p){
+      if(Math.hypot(e.clientX - p.downX, e.clientY - p.downY) > 4) dragged = true;
+    }
+    if(pointers.size === 2 && p){
+      p.x = e.clientX; p.y = e.clientY;
+      const [a, b] = Array.from(pointers.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if(pinchStart && dist > 0){
+        zoomAt(dist / pinchStart.dist * (view.w / pinchStart.w), (a.x + b.x) / 2, (a.y + b.y) / 2);
+      }
+    }else if(pointers.size === 1 && p){
+      const r = stage.getBoundingClientRect();
+      view.x -= (e.clientX - p.x) * (view.w / r.width);
+      view.y -= (e.clientY - p.y) * (view.h / r.height);
+      p.x = e.clientX; p.y = e.clientY;
+      applyView();
+      if(measureMode) drawMeasure();
+    }
+    const m = toMM(e.clientX, e.clientY);
+    $('curRead').textContent = fmt(m.x, 1) + ', ' + fmt(m.y, 1) + ' mm';
+  });
+
+  function endPointer(e){
+    const p = pointers.get(e.pointerId);
+    pointers.delete(e.pointerId);
+    if(pointers.size < 2) pinchStart = null;
+    if(pointers.size === 0) stage.classList.remove('dragging');
+    if(p && !dragged && measureMode){
+      if(mPoints.length >= 2) mPoints = [];
+      mPoints.push(toMM(e.clientX, e.clientY));
+      drawMeasure();
+    }
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(Math.pow(0.9985, step), e.clientX, e.clientY);
+    if(measureMode) drawMeasure();
+  }, {passive:false});
+
+  stage.addEventListener('pointerleave', () => { $('curRead').textContent = '—'; });
+
+  // ================= controls =================
+  $('zoomIn').onclick  = () => { zoomAt(1.3); if(measureMode) drawMeasure(); };
+  $('zoomOut').onclick = () => { zoomAt(1/1.3); if(measureMode) drawMeasure(); };
+  $('fit').onclick = () => { fit(); if(measureMode) drawMeasure(); };
+  $('fitWidth').onclick = () => { fitWidth(); if(measureMode) drawMeasure(); };
+  $('toggleGrid').onclick = () => {
+    showGrid = !showGrid;
+    $('toggleGrid').classList.toggle('on', showGrid);
+    drawGrid();
+  };
+  $('toggleColour').onclick = () => {
+    const on = !art.classList.contains('recolour');
+    art.classList.toggle('recolour', on);
+    $('toggleColour').classList.toggle('on', on);
+  };
+  $('toggleMeasure').onclick = () => setMeasure(!measureMode);
+  $('newFile').onclick = () => {
+    art.textContent = '';
+    measureLayer.textContent = '';
+    mPoints = []; artBox = null; docRect = null;
+    setMeasure(false);
+    $('screenView').classList.add('hidden');
+    $('screenUpload').classList.remove('hidden');
+    $('file').value = '';
+  };
+
+  document.addEventListener('keydown', e => {
+    if($('screenView').classList.contains('hidden')) return;
+    if(e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if(k === '+' || k === '=') { zoomAt(1.3); }
+    else if(k === '-' || k === '_') { zoomAt(1/1.3); }
+    else if(k === 'f' || k === '0') { fit(); }
+    else if(k === 'w') { fitWidth(); }
+    else if(k === 'g') { $('toggleGrid').click(); }
+    else if(k === 'm') { setMeasure(!measureMode); }
+    else return;
+    if(measureMode) drawMeasure();
+    e.preventDefault();
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if(!$('screenView').classList.contains('hidden')){
+        applyView();
+        if(measureMode) drawMeasure();
+      }
+    }, 80);
+  });
+
+  // ================= file input =================
+  function fail(msg){
+    const box = $('uploadErr');
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+
+  function handleFile(file){
+    $('uploadErr').classList.add('hidden');
+    if(!file) return;
+    const looksSvg = /\.svg$/i.test(file.name) || file.type === 'image/svg+xml';
+    if(!looksSvg){ fail('That looks like a ' + (file.type || 'non-SVG') + ' file. Please choose the .svg file Tinkercad exported.'); return; }
+    if(file.size > 40 * 1024 * 1024){ fail('That file is very large (' + fmt(file.size / 1048576, 1) + ' MB) and would be too slow to display.'); return; }
+
+    const reader = new FileReader();
+    reader.onerror = () => fail("Couldn't read that file. Try choosing it again.");
+    reader.onload = () => {
+      try{ loadText(String(reader.result), file.name, file.size); }
+      catch(err){
+        art.textContent = '';
+        $('screenView').classList.add('hidden');
+        $('screenUpload').classList.remove('hidden');
+        fail(err.message || String(err));
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  $('pick').onclick = () => $('file').click();
+  $('file').onchange = e => handleFile(e.target.files[0]);
+
+  const drop = $('drop');
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.add('over');
+  }));
+  ['dragleave','dragend'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    handleFile(e.dataTransfer.files && e.dataTransfer.files[0]);
+  });
+  // stop a stray drop elsewhere on the page from navigating away
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+})();
+</script>
+</body>
+</html>
