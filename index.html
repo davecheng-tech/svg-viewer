@@ -665,7 +665,7 @@
   const CAUTION = {
     gap: 4,          // flag anything closer than this, in mm (teacher's rule)
     minRun: 6,       // ...but only if it stays close for this long, at that gap
-    minShort: 1.5,   // tighter gaps count sooner; never below this
+    minShort: 1,     // tighter gaps count sooner; never below this
     hard: 3.5,       // below this it's too narrow rather than borderline
     flat: 0.35,      // gap may open by at most this much per mm of travel
     ratio: 1.45,     // reject matches that are just further along the same line
@@ -939,7 +939,8 @@
       // How much of it there has to be before it counts, scaled by how tight it
       // is. Long sustained proximity is what cooks the material, but a 1mm neck
       // is weak however short it is -- it just snaps.
-      const need = Math.max(CAUTION.minShort, CAUTION.minRun * (worst / CAUTION.gap));
+      const tight = worst / CAUTION.gap;
+      const need = Math.max(CAUTION.minShort, CAUTION.minRun * tight * tight);
       if(len >= need && pts.length > 1){
         cautionRuns.push({len, worst, pts, from: i, to: j, sub: SUB[i], severity: worst < CAUTION.hard ? 'hard' : 'soft'});
       }

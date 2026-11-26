@@ -78,7 +78,16 @@ Defaults match the classroom rule of "no solids or gaps under 4 mm", treated as 
 | Run | 6 mm | ...but only if it stays close for at least this far, *at that gap* |
 | — | under 3.5 mm | **Very close** (red) rather than **Close** (amber) |
 
-**The length needed scales with how tight the gap is**, as `Run × (gap ÷ Gap)`, never below 1.5 mm. A 4 mm gap has to run the full 6 mm to count; a 1 mm one counts after 1.5 mm. That is because two different failure modes are in play. Heat needs *sustained* proximity — a long thin ribbon cooks. Fragility doesn't: a 1 mm neck snaps however short it is, and the cutter may well take one side of it, travel away, and come back cool, so it never burns at all. A fixed length rule catches the first and misses the second.
+**The length needed falls away as the gap tightens**, as `Run × (gap ÷ Gap)²`, never below 1 mm:
+
+| gap | length needed |
+| --- | --- |
+| 4 mm | 6 mm (the full Run) |
+| 3 mm | 3.4 mm |
+| 2 mm | 1.5 mm |
+| 1 mm | 1 mm (the floor) |
+
+That is because two different failure modes are in play. Heat needs *sustained* proximity — a long thin ribbon cooks. Fragility doesn't: a 1 mm neck snaps however short it is, and the cutter may well take one side of it, travel away around the shape, and come back cool, so it never burns at all. A fixed length rule catches the first and misses the second, and a gently sloped one still misses necks a few millimetres long.
 
 Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard.
 
