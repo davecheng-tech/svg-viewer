@@ -2,7 +2,7 @@
 
 **A read-only SVG viewer on a millimetre grid** — built for a TAS1O laser-cutting unit, so students can check the SVG they exported from Tinkercad before it goes to the cutter.
 
-Upload (or drag in) an SVG and it's drawn over a 1 mm grid with a darker line every 10 mm and a heavier one every 100 mm. Zoom, pan and measure to see whether the drawing is really the size it's supposed to be, and switch on **Caution** to find narrow features that can catch fire on the cutter.
+Upload (or drag in) an SVG and it's drawn over a 1 mm grid with a darker line every 10 mm and a heavier one every 100 mm. Zoom, pan and measure to see whether the drawing is really the size it's supposed to be, and switch on **Caution** to find narrow features that can burn on the cutter or snap afterwards.
 
 No build step, no dependencies, no backend. It's one `index.html` that runs entirely in the browser.
 
@@ -91,7 +91,7 @@ That is because two different failure modes are in play. Heat needs *sustained* 
 
 Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard.
 
-The panel itself shows no measurements — students get a numbered list of areas labelled **Very close** or **Close**, worst first, and clicking one zooms to it. The millimetres are what drive the colours, but a student doesn't need to read "1.2 mm over 9 mm" to know to go and fix it; the two editable thresholds above are the teacher-facing control.
+The panel itself shows no measurements — students get a numbered list of areas labelled **Very close** or **Close**, most serious first (by severity, then by how far it runs), and clicking one zooms to it. The millimetres are what drive the colours, but a student doesn't need to read "1.2 mm over 9 mm" to know to go and fix it; the two editable thresholds above are the teacher-facing control.
 
 **What it can't know** (deliberately kept here rather than in front of students, where it was just noise): this is geometry, not a thermal model. It knows nothing about material, thickness, power, speed, air assist, number of passes, or the order the cutter takes the paths in — and cut order strongly affects heat build-up. Engraved and rastered regions are a different risk it doesn't model at all. A clear result means "worth a second look passed", never "safe to cut". Supervise the machine.
 
