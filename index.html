@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SVG Grid Viewer</title>
+<title>Laser Cutter SVG Viewer</title>
 <meta name="description" content="Upload a laser-cutting SVG and examine it against a 1mm grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
@@ -31,6 +31,8 @@
     --art:#15314f;
     --doc-edge:#b9a48a;
     --measure:#0f7b8a;
+    --caution-hard:#d93a2b;
+    --caution-soft:#e0920c;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
@@ -56,6 +58,8 @@
       --art:#9fd0ff;
       --doc-edge:#6a5a45;
       --measure:#4fd0e0;
+      --caution-hard:#ff6a5a;
+      --caution-soft:#ffb454;
     }
   }
   :root[data-theme="dark"]{
@@ -81,6 +85,8 @@
     --art:#9fd0ff;
     --doc-edge:#6a5a45;
     --measure:#4fd0e0;
+    --caution-hard:#ff6a5a;
+    --caution-soft:#ffb454;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;}
@@ -188,6 +194,9 @@
   #art *{stroke-width:1.25 !important;}
   #art.recolour *:not([stroke="none"]){stroke:var(--art) !important;}
   #art.recolour [fill]:not([fill="none"]){fill:var(--art) !important;fill-opacity:.14;}
+  .caution{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:.42;}
+  .caution.hard{stroke:var(--caution-hard);}
+  .caution.soft{stroke:var(--caution-soft);}
   .mline{stroke:var(--measure);stroke-width:1.5;vector-effect:non-scaling-stroke;fill:none;}
   .mdot{fill:var(--measure);}
 
@@ -229,6 +238,51 @@
     border-radius:9px;
     padding:5px 9px;
   }
+
+  /* caution controls */
+  .bar.sub{
+    font-size:13px;
+    color:var(--text-dim);
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:9px 12px;
+    margin-bottom:12px;
+    gap:7px;
+  }
+  .bar.sub input{
+    font:inherit;
+    font-family:'IBM Plex Mono',ui-monospace,monospace;
+    width:5.5em;
+    padding:4px 7px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+  }
+  .bar.sub .sum{margin-left:auto;font-weight:600;color:var(--text);}
+  .runs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px;}
+  .runs button{
+    font:inherit;
+    width:100%;
+    display:flex;
+    align-items:center;
+    gap:9px;
+    text-align:left;
+    cursor:pointer;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:7px 10px;
+    color:var(--text);
+  }
+  .runs button:hover{border-color:var(--accent);}
+  .runs .dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;}
+  .runs .hard .dot{background:var(--caution-hard);}
+  .runs .soft .dot{background:var(--caution-soft);}
+  .runs .size{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600;}
+  .runs .of{color:var(--text-dim);margin-left:auto;font-family:'IBM Plex Mono',ui-monospace,monospace;}
+  .note{font-size:12.5px;color:var(--text-dim);line-height:1.5;margin:10px 0 0;}
 
   .panels{
     display:grid;
@@ -275,8 +329,8 @@
 <div class="wrap">
 
   <header class="top">
-    <h1>SVG Grid Viewer</h1>
-    <p>Upload the SVG you exported from Tinkercad and check it against a millimetre grid — 1&nbsp;mm squares, with a darker line every 10&nbsp;mm. Zoom and pan to inspect it. Your file stays on this device; nothing is uploaded.</p>
+    <h1>Laser Cutter SVG Viewer</h1>
+    <p>Check your Tinkercad export against a millimetre grid. Nothing is uploaded.</p>
   </header>
 
   <!-- ============ upload ============ -->
@@ -308,8 +362,18 @@
       <button class="btn" id="fitWidth" title="Fill the view with the drawing's width (W)">Fit width</button>
       <button class="btn on" id="toggleGrid" title="Show/hide grid (G)">Grid</button>
       <button class="btn on" id="toggleColour" title="Use high-contrast lines instead of the file's own colours">Contrast</button>
+      <button class="btn" id="toggleCaution" title="Highlight narrow gaps and thin ribbons (C)">Caution</button>
       <button class="btn" id="toggleMeasure" title="Measure between two points (M)">Measure</button>
       <button class="btn" id="newFile">New file</button>
+    </div>
+
+    <div class="bar sub hidden" id="cautionBar">
+      <label for="cautionGap">Flag anything closer than</label>
+      <input type="number" id="cautionGap" value="4" min="0.5" max="25" step="0.5" aria-label="Minimum gap in millimetres">
+      <span>mm, over runs longer than</span>
+      <input type="number" id="cautionRun" value="6" min="1" max="100" step="1" aria-label="Minimum run length in millimetres">
+      <span>mm</span>
+      <span class="sum" id="cautionSum"></span>
     </div>
 
     <div class="stagewrap">
@@ -321,6 +385,7 @@
           <path id="axes" class="gridline"></path>
         </g>
         <rect id="docEdge"></rect>
+        <g id="cautionLayer"></g>
         <g id="art" class="recolour"></g>
         <rect id="bboxEdge" class="hidden"></rect>
         <g id="measureLayer"></g>
@@ -360,10 +425,14 @@
         <h3>Checks</h3>
         <ul class="checks" id="checks"></ul>
       </div>
+      <div class="panel hidden" id="cautionPanel">
+        <h3>Caution areas</h3>
+        <ul class="runs" id="runs"></ul>
+        <p class="note" id="cautionNote"></p>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">Read-only viewer — your file is never changed, saved or uploaded. Built for TAS1O.</footer>
 </div>
 
 <script>
@@ -385,6 +454,7 @@
   let docRect = null;          // {x,y,w,h} in mm
   let artBox = null;           // {x,y,w,h} in mm
   let mPoints = [];            // measure clicks, in mm
+  let totalCutLen = 0;         // mm of line, used to pick a sampling step
 
   // ================= unit handling =================
   const UNIT_MM = {mm:1, cm:10, m:1000, in:25.4, pt:25.4/72, pc:25.4/6, px:25.4/96, q:0.25, '':25.4/96};
@@ -451,7 +521,7 @@
     if(vb && wAttr && hAttr){
       sx = wAttr.mm / vb.w;
       sy = hAttr.mm / vb.h;
-      unitNote = (wAttr.unit || 'px') + (Math.abs(sx - 1) < 1e-6 ? ' (1 unit = 1 mm)' : '');
+      unitNote = (wAttr.unit || 'px') + (Math.abs(sx - 1) < 1e-6 ? ' (1:1)' : '');
     }else if(wAttr && hAttr && !vb){
       sx = sy = UNIT_MM[wAttr.unit || ''];
       unitNote = (wAttr.unit || 'px');
@@ -501,6 +571,10 @@
     describe(g, {unitNote, bytes, sx, sy});
     showView();
     fit();
+    cautionReady = false;
+    analyseCaution();
+    addCautionCheck();
+    if(cautionOn) renderCaution();
   }
 
   function showView(){
@@ -564,6 +638,7 @@
     $('sHeight').textContent = artBox ? fmt(artBox.h) + ' mm' : '—';
     $('sDoc').textContent    = docRect ? fmt(docRect.w) + ' × ' + fmt(docRect.h) + ' mm' : 'not stated';
     $('sUnits').textContent  = meta.unitNote;
+    totalCutLen = cutLen;
     $('sLength').textContent = cutLen > 0 ? fmt(cutLen, 0) + ' mm' : '—';
     $('sShapes').textContent = shapes.length;
     $('sSub').textContent    = subpaths;
@@ -573,29 +648,26 @@
     const checks = [];
 
     if(Math.abs(meta.sx - 1) < 1e-6 && Math.abs(meta.sy - 1) < 1e-6){
-      checks.push(['ok', 'Units are real millimetres — what you see on the grid is actual size.']);
+      checks.push(['ok', 'Units are real millimetres']);
     }else{
-      checks.push(['info', 'The file uses ' + meta.unitNote + '; sizes shown here are converted to millimetres.']);
+      checks.push(['info', 'Units: ' + meta.unitNote + ' — converted to mm here']);
     }
 
     if(docRect && artBox && (artBox.w > docRect.w + 0.01 || artBox.h > docRect.h + 0.01)){
-      checks.push(['warn', 'Some shapes sit outside the document edge (the dashed tan outline).']);
+      checks.push(['warn', 'Shapes outside the document edge']);
     }
 
-    if(widths.size === 0){
-      checks.push(['info', 'No stroke width set in the file.']);
-    }else{
-      const hair = Array.from(widths).every(w => (parseFloat(w) || 0) <= 0.01);
-      if(hair) checks.push(['ok', 'Hairline strokes (' + Array.from(widths)[0] + ') — normal for a Tinkercad laser export, and what the cutter wants.']);
-      else checks.push(['info', 'Stroke width in file: ' + Array.from(widths).join(', ') + '.']);
+    // Hairlines are the expected output of the export students were told to do,
+    // so a passing line here is noise; only an unusual width is worth saying.
+    if(widths.size && !Array.from(widths).every(w => (parseFloat(w) || 0) <= 0.01)){
+      checks.push(['info', 'Stroke width ' + Array.from(widths).join(', ')]);
     }
 
-    if(filled > 0) checks.push(['warn', filled + ' shape' + (filled === 1 ? '' : 's') + ' ha' + (filled === 1 ? 's' : 've') + ' a fill colour. A laser cutter ignores fills — only the outlines are cut.']);
-    else checks.push(['ok', 'All shapes are outlines with no fill — correct for cutting.']);
+    if(filled > 0) checks.push(['warn', filled + ' shape' + (filled === 1 ? '' : 's') + ' with fill colours — the cutter only cuts outlines']);
+    else checks.push(['ok', 'No fills — outlines only']);
 
-    if(g.querySelector('text,tspan')) checks.push(['warn', 'There is live text in this file. Text must be converted to outlines before cutting, or it may not cut at all.']);
-    if(g.querySelector('image')) checks.push(['warn', 'There is an embedded image in this file. Images are not cut lines.']);
-    if(subpaths === 1) checks.push(['info', 'One continuous outline. Most shadow box exports have one outline per panel.']);
+    if(g.querySelector('text,tspan')) checks.push(['warn', 'Live text — convert to outlines before cutting']);
+    if(g.querySelector('image')) checks.push(['warn', 'Embedded image — not a cut line']);
 
     const ul = $('checks');
     ul.textContent = '';
@@ -609,6 +681,414 @@
       li.append(tag, span);
       ul.appendChild(li);
     });
+  }
+
+
+  // ================= caution areas =================
+  // Narrow features cook. Two cuts a couple of millimetres apart leave a ribbon
+  // (or a slot) with too little material to carry the heat away, and the second
+  // cut goes into stock the first one already warmed; on corrugated the ribbon
+  // can curl off the bed and lose its heat sink entirely.
+  //
+  // What matters is not the closest approach anywhere — a triangle tip is fine
+  // — but how far the geometry runs close to itself. So each path is sampled,
+  // every sample is given its distance to non-adjacent geometry, and a stretch
+  // is flagged only where that distance stays BOTH small AND roughly constant.
+  // A taper opens out quickly and drops away; a slot or a mesh bar does not.
+  // This measures distance between cut lines, so it catches thin solids and
+  // narrow gaps alike — they're the same geometry seen from either side.
+  const CAUTION = {
+    gap: 4,          // flag anything closer than this, in mm (teacher's rule)
+    minRun: 6,       // ...but only if it stays close for this long
+    hard: 3.5,       // below this it's too narrow rather than borderline
+    flat: 0.35,      // gap may open by at most this much per mm of travel
+    ratio: 1.45,     // reject matches that are just further along the same line
+    step: 0.3,       // sampling step in mm
+    maxSamples: 120000
+  };
+  let cautionOn = false, cautionRuns = [], cautionReady = false;
+
+  // Distance from a point to a segment, reporting where along the segment the
+  // closest point lies. The adjacency test needs that position: measuring the
+  // distance to a point ON the segment but the arc to the segment's START
+  // overstates the arc by up to a step, which makes a dead straight line look
+  // like it doubles back on itself.
+  const hit = {d: 0, t: 0};
+  function segDist(px, py, ax, ay, bx, by){
+    const vx = bx - ax, vy = by - ay;
+    const len2 = vx * vx + vy * vy;
+    let t = len2 > 0 ? ((px - ax) * vx + (py - ay) * vy) / len2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    hit.t = t;
+    hit.d = Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+    return hit.d;
+  }
+
+  // Walk every shape at a fixed step, in millimetre space.
+  //
+  // getPointAtLength would be the obvious way to do this, but it costs O(path
+  // segments) per call, and a Tinkercad export is one path holding thousands of
+  // tiny line segments — sampling a 1 MB file that way took half a minute. The
+  // exports are pure move/line data, so those are flattened directly and only
+  // curves and non-path shapes fall back to getPointAtLength.
+  const LINEAR_PATH = /^[MmLlHhVvZz0-9eE+\-.,\s]*$/;
+
+  function parseLinearPath(d){
+    const tok = d.match(/[MmLlHhVvZz]|-?\d*\.?\d+(?:[eE][-+]?\d+)?/g) || [];
+    const polys = [];
+    let cmd = null, x = 0, y = 0, sx = 0, sy = 0, cur = null, i = 0;
+    const flush = closed => {
+      if(cur && cur.pts.length > 1){ cur.closed = closed; polys.push(cur); }
+      cur = null;
+    };
+    const num = () => parseFloat(tok[i++]);
+    while(i < tok.length){
+      if(/^[MmLlHhVvZz]$/.test(tok[i])){ cmd = tok[i]; i++; }
+      else if(cmd === null){ i++; continue; }
+      if(cmd === 'Z' || cmd === 'z'){
+        if(cur) cur.pts.push([sx, sy]);
+        flush(true);
+        x = sx; y = sy;
+        cmd = null;
+        continue;
+      }
+      if(i >= tok.length) break;
+      if(cmd === 'M' || cmd === 'm'){
+        const nx = num(), ny = num();
+        x = cmd === 'M' ? nx : x + nx;
+        y = cmd === 'M' ? ny : y + ny;
+        flush(false);
+        cur = {pts: [[x, y]], closed: false};
+        sx = x; sy = y;
+        cmd = cmd === 'M' ? 'L' : 'l';   // further pairs are implicit linetos
+        continue;
+      }
+      if(!cur) cur = {pts: [[x, y]], closed: false};
+      if(cmd === 'L' || cmd === 'l'){
+        const nx = num(), ny = num();
+        x = cmd === 'L' ? nx : x + nx;
+        y = cmd === 'L' ? ny : y + ny;
+      }else if(cmd === 'H' || cmd === 'h'){
+        const nx = num();
+        x = cmd === 'H' ? nx : x + nx;
+      }else if(cmd === 'V' || cmd === 'v'){
+        const ny = num();
+        y = cmd === 'V' ? ny : y + ny;
+      }else{ i++; continue; }
+      cur.pts.push([x, y]);
+    }
+    flush(false);
+    return polys;
+  }
+
+  function sampleArtwork(step){
+    const base = art.getCTM();
+    const inv = base ? base.inverse() : null;
+    const X = [], Y = [], S = [], SUB = [];
+    const info = [];   // per subpath: arc length, whether it closes, index range
+    if(!inv) return {X, Y, S, SUB, info};
+    let sub = 0;
+
+    // Lay uniform samples along one flattened outline.
+    function addPoly(pts, closed){
+      if(pts.length < 2) return;
+      const cum = [0];
+      for(let k = 1; k < pts.length; k++){
+        cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k-1][0], pts[k][1] - pts[k-1][1]));
+      }
+      const total = cum[cum.length - 1];
+      if(!(total > step)) return;
+      const n = Math.max(1, Math.round(total / step));
+      const h = total / n;
+      const first = X.length;
+      sub++;
+      let k = 1;
+      for(let q = 0; q <= n; q++){
+        const target = q * h;
+        while(k < cum.length - 1 && cum[k] < target) k++;
+        const t0 = cum[k - 1], t1 = cum[k];
+        const f = t1 > t0 ? (target - t0) / (t1 - t0) : 0;
+        X.push(pts[k-1][0] + f * (pts[k][0] - pts[k-1][0]));
+        Y.push(pts[k-1][1] + f * (pts[k][1] - pts[k-1][1]));
+        S.push(target);
+        SUB.push(sub);
+      }
+      // An outline that returns to its start is closed even without a Z, which
+      // is how Tinkercad writes each panel.
+      const ends = Math.hypot(pts[pts.length-1][0] - pts[0][0], pts[pts.length-1][1] - pts[0][1]);
+      info[sub] = {len: total, first: first, last: X.length - 1, closed: closed || ends <= step * 0.5};
+    }
+
+    art.querySelectorAll(SHAPE_TAGS.join(',')).forEach(el => {
+      const own = el.getCTM();
+      if(!own) return;
+      const m = inv.multiply(own);
+      const toMM = pt => [m.a * pt[0] + m.c * pt[1] + m.e, m.b * pt[0] + m.d * pt[1] + m.f];
+      const d = el.localName === 'path' ? (el.getAttribute('d') || '') : '';
+
+      if(d && LINEAR_PATH.test(d)){
+        parseLinearPath(d).forEach(poly => addPoly(poly.pts.map(toMM), poly.closed));
+        return;
+      }
+
+      // curves, and every non-path shape
+      let L = 0;
+      try{ L = typeof el.getTotalLength === 'function' ? el.getTotalLength() : 0; }catch(e){ L = 0; }
+      if(!(L > 0)) return;
+      const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
+      const n = Math.max(1, Math.min(60000, Math.ceil(L / (step / scale))));
+      const pts = [];
+      for(let q = 0; q <= n; q++){
+        let pt;
+        try{ pt = el.getPointAtLength(L * q / n); }catch(e){ break; }
+        pts.push(toMM([pt.x, pt.y]));
+      }
+      // one element may still hold several subpaths; getPointAtLength jumps between them
+      let run = [];
+      for(let q = 0; q < pts.length; q++){
+        if(run.length && Math.hypot(pts[q][0] - run[run.length-1][0], pts[q][1] - run[run.length-1][1]) > step * 4){
+          addPoly(run, false);
+          run = [];
+        }
+        run.push(pts[q]);
+      }
+      addPoly(run, false);
+    });
+
+    return {X, Y, S, SUB, info};
+  }
+
+  function analyseCaution(){
+    cautionRuns = [];
+    cautionReady = true;
+    const step = Math.max(CAUTION.step, totalCutLen / CAUTION.maxSamples);
+    const {X, Y, S, SUB, info} = sampleArtwork(step);
+    const n = X.length;
+    if(n < 4) return;
+
+    // Bucket the segments so each sample only tests nearby ones.
+    const cell = Math.max(CAUTION.gap, step * 2);
+    const grid = new Map();
+    const key = (ix, iy) => ix * 100003 + iy;
+    for(let i = 0; i < n - 1; i++){
+      if(SUB[i] !== SUB[i + 1]) continue;
+      const ix0 = Math.floor(Math.min(X[i], X[i+1]) / cell), ix1 = Math.floor(Math.max(X[i], X[i+1]) / cell);
+      const iy0 = Math.floor(Math.min(Y[i], Y[i+1]) / cell), iy1 = Math.floor(Math.max(Y[i], Y[i+1]) / cell);
+      for(let ix = ix0; ix <= ix1; ix++){
+        for(let iy = iy0; iy <= iy1; iy++){
+          const k = key(ix, iy);
+          let bucket = grid.get(k);
+          if(!bucket){ bucket = []; grid.set(k, bucket); }
+          bucket.push(i);
+        }
+      }
+    }
+
+    // Distance from each sample to the nearest geometry that isn't simply the
+    // continuation of the line it sits on.
+    const gap = new Float64Array(n);
+    for(let i = 0; i < n; i++){
+      const ix = Math.floor(X[i] / cell), iy = Math.floor(Y[i] / cell);
+      let best = Infinity;
+      for(let dx = -1; dx <= 1; dx++){
+        for(let dy = -1; dy <= 1; dy++){
+          const bucket = grid.get(key(ix + dx, iy + dy));
+          if(!bucket) continue;
+          for(let t = 0; t < bucket.length; t++){
+            const j = bucket[t];
+            const d = segDist(X[i], Y[i], X[j], Y[j], X[j+1], Y[j+1]);
+            if(d >= best) continue;
+            if(SUB[i] === SUB[j]){
+              // Neighbours along the same line are trivially close; a genuine
+              // narrow feature means going a long way round for a short hop.
+              let arc = Math.abs(S[i] - (S[j] + hit.t * (S[j + 1] - S[j])));
+              const inf = info[SUB[i]];
+              if(inf && inf.closed && inf.len - arc < arc) arc = inf.len - arc;
+              if(arc < step * 2 || arc < CAUTION.ratio * d) continue;
+            }
+            best = d;
+          }
+        }
+      }
+      gap[i] = best;
+    }
+
+    // Keep samples that are close AND not opening out fast (i.e. not a taper).
+    const win = Math.max(1, Math.round(0.6 / step));
+    const flagged = new Uint8Array(n);
+    for(let i = 0; i < n; i++){
+      if(!(gap[i] < CAUTION.gap)) continue;
+      const a = Math.max(0, i - win), b = Math.min(n - 1, i + win);
+      if(SUB[a] !== SUB[i] || SUB[b] !== SUB[i] || !isFinite(gap[a]) || !isFinite(gap[b])){
+        flagged[i] = 1;
+        continue;
+      }
+      if(Math.abs(gap[b] - gap[a]) / ((b - a) * step) <= CAUTION.flat) flagged[i] = 1;
+    }
+
+    // Join flagged samples into runs, bridging short breaks.
+    const bridge = Math.max(1, Math.round(1 / step));
+    let i = 0;
+    while(i < n){
+      if(!flagged[i]){ i++; continue; }
+      let j = i, last = i;
+      while(j + 1 < n && SUB[j + 1] === SUB[i] && (j + 1 - last) <= bridge){
+        j++;
+        if(flagged[j]) last = j;
+      }
+      j = last;
+      const len = (j - i) * step;
+      if(len >= CAUTION.minRun){
+        let worst = Infinity;
+        const pts = [];
+        const every = Math.max(1, Math.round(0.5 / step));
+        for(let k = i; k <= j; k++){
+          if(gap[k] < worst) worst = gap[k];
+          if((k - i) % every === 0 || k === j) pts.push([X[k], Y[k]]);
+        }
+        if(pts.length > 1) cautionRuns.push({len, worst, pts, from: i, to: j, sub: SUB[i], severity: worst < CAUTION.hard ? 'hard' : 'soft'});
+      }
+      i = j + 1;
+    }
+    // A feature crossing a closed outline's seam comes out as two runs, one at
+    // each end of that subpath; join them or both may fall under the minimum.
+    info.forEach((inf, sub) => {
+      if(!inf || !inf.closed) return;
+      const head = cautionRuns.find(r => r.sub === sub && r.from === inf.first);
+      const tail = cautionRuns.find(r => r.sub === sub && r.to === inf.last);
+      if(!head || !tail || head === tail) return;
+      tail.len += head.len;
+      tail.worst = Math.min(tail.worst, head.worst);
+      tail.severity = tail.worst < CAUTION.hard ? 'hard' : 'soft';
+      tail.pts = tail.pts.concat(head.pts);
+      cautionRuns.splice(cautionRuns.indexOf(head), 1);
+    });
+    cautionRuns.sort((a, b) => (a.severity === b.severity) ? b.len - a.len : (a.severity === 'hard' ? -1 : 1));
+  }
+
+  function drawCaution(){
+    const layer = $('cautionLayer');
+    layer.textContent = '';
+    if(!cautionOn) return;
+    cautionRuns.forEach(r => {
+      const pl = document.createElementNS(SVG_NS, 'polyline');
+      pl.setAttribute('points', r.pts.map(pt => pt[0].toFixed(3) + ',' + pt[1].toFixed(3)).join(' '));
+      pl.setAttribute('class', 'caution ' + r.severity);
+      // widen the highlight with the feature so the hot area reads as an area
+      pl.setAttribute('stroke-width', Math.max(1.8, Math.min(r.worst + 1.4, 6)));
+      layer.appendChild(pl);
+    });
+  }
+
+  function cautionWord(){
+    const hard = cautionRuns.filter(r => r.severity === 'hard').length;
+    const soft = cautionRuns.length - hard;
+    if(!cautionRuns.length) return 'Nothing closer than ' + fmt(CAUTION.gap) + ' mm for ' + fmt(CAUTION.minRun) + ' mm or more.';
+    const bits = [];
+    if(hard) bits.push(hard + ' under ' + fmt(CAUTION.hard) + ' mm');
+    if(soft) bits.push(soft + ' borderline');
+    return cautionRuns.length + ' caution area' + (cautionRuns.length === 1 ? '' : 's') + ' — ' + bits.join(', ');
+  }
+
+  function renderCaution(){
+    $('cautionSum').textContent = cautionWord();
+    const list = $('runs');
+    list.textContent = '';
+    cautionRuns.slice(0, 12).forEach(r => {
+      const li = document.createElement('li');
+      li.className = r.severity;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const dot = document.createElement('span'); dot.className = 'dot';
+      const size = document.createElement('span'); size.className = 'size';
+      size.textContent = (r.worst < 0.1 ? '<0.1' : fmt(r.worst, 1)) + ' mm';
+      const of = document.createElement('span'); of.className = 'of';
+      of.textContent = 'over ' + fmt(r.len, 0) + ' mm';
+      btn.append(dot, size, of);
+      btn.onclick = () => zoomToRun(r);
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    if(cautionRuns.length > 12){
+      const li = document.createElement('li');
+      li.textContent = '…and ' + (cautionRuns.length - 12) + ' more.';
+      list.appendChild(li);
+    }
+    if(!cautionRuns.length){
+      const li = document.createElement('li');
+      li.textContent = cautionWord();
+      list.appendChild(li);
+    }
+    // Kept long-ish on purpose: this is a safety caveat, not a restatement of
+    // something already on screen. Trim it to nothing and a clean result starts
+    // reading as "safe to cut".
+    $('cautionNote').textContent = 'Geometry only — it can\'t know your material, power or cut order. Watch the machine.';
+    drawCaution();
+  }
+
+  function zoomToRun(r){
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    r.pts.forEach(pt => {
+      if(pt[0] < x0) x0 = pt[0];
+      if(pt[0] > x1) x1 = pt[0];
+      if(pt[1] < y0) y0 = pt[1];
+      if(pt[1] > y1) y1 = pt[1];
+    });
+    const s = stageSize();
+    const pad = 12;
+    const w = Math.max(x1 - x0 + pad * 2, 20);
+    const h = Math.max(y1 - y0 + pad * 2, 20);
+    view.w = Math.max(w, h * (s.w / s.h));
+    view.h = view.w * (s.h / s.w);
+    view.x = (x0 + x1) / 2 - view.w / 2;
+    view.y = (y0 + y1) / 2 - view.h / 2;
+    applyView();
+    if(measureMode) drawMeasure();
+  }
+
+  function setCaution(on){
+    cautionOn = on;
+    $('toggleCaution').classList.toggle('on', on);
+    $('cautionBar').classList.toggle('hidden', !on);
+    $('cautionPanel').classList.toggle('hidden', !on);
+    if(on && !cautionReady) analyseCaution();
+    if(on) renderCaution();
+    else drawCaution();
+    addCautionCheck();
+  }
+
+  let cautionTimer;
+  function cautionSettingsChanged(){
+    clearTimeout(cautionTimer);
+    cautionTimer = setTimeout(() => {
+      const g = parseFloat($('cautionGap').value);
+      const r = parseFloat($('cautionRun').value);
+      if(isFinite(g) && g > 0) CAUTION.gap = g;
+      if(isFinite(r) && r > 0) CAUTION.minRun = r;
+      CAUTION.hard = Math.min(CAUTION.hard, CAUTION.gap);
+      analyseCaution();
+      renderCaution();
+      addCautionCheck();
+    }, 250);
+  }
+
+  // one line in the Checks panel, so it is visible without turning the mode on
+  function addCautionCheck(){
+    const ul = $('checks');
+    const existing = ul.querySelector('[data-caution]');
+    if(existing) existing.remove();
+    const li = document.createElement('li');
+    li.setAttribute('data-caution', '1');
+    const tag = document.createElement('span');
+    const hard = cautionRuns.filter(r => r.severity === 'hard').length;
+    tag.className = 'tag ' + (cautionRuns.length ? (hard ? 'warn' : 'warn') : 'ok');
+    tag.textContent = cautionRuns.length ? 'CHECK' : 'OK';
+    const span = document.createElement('span');
+    span.textContent = cautionRuns.length
+      ? cautionWord() + (cautionOn ? '' : '. Turn on Caution to see where')
+      : 'Nothing narrower than ' + fmt(CAUTION.gap) + ' mm';
+    li.append(tag, span);
+    ul.appendChild(li);
   }
 
   // ================= grid & view =================
@@ -836,12 +1316,18 @@
     art.classList.toggle('recolour', on);
     $('toggleColour').classList.toggle('on', on);
   };
+  $('toggleCaution').onclick = () => setCaution(!cautionOn);
+  $('cautionGap').oninput = cautionSettingsChanged;
+  $('cautionRun').oninput = cautionSettingsChanged;
   $('toggleMeasure').onclick = () => setMeasure(!measureMode);
   $('newFile').onclick = () => {
     art.textContent = '';
     measureLayer.textContent = '';
     mPoints = []; artBox = null; docRect = null;
+    cautionRuns = []; cautionReady = false;
+    $('cautionLayer').textContent = '';
     setMeasure(false);
+    setCaution(false);
     $('screenView').classList.add('hidden');
     $('screenUpload').classList.remove('hidden');
     $('file').value = '';
@@ -857,6 +1343,7 @@
     else if(k === 'w') { fitWidth(); }
     else if(k === 'g') { $('toggleGrid').click(); }
     else if(k === 'm') { setMeasure(!measureMode); }
+    else if(k === 'c') { setCaution(!cautionOn); }
     else return;
     if(measureMode) drawMeasure();
     e.preventDefault();

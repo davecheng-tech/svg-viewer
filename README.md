@@ -1,8 +1,8 @@
-# SVG Grid Viewer
+# Laser Cutter SVG Viewer
 
 **A read-only SVG viewer on a millimetre grid** — built for a TAS1O laser-cutting unit, so students can check the SVG they exported from Tinkercad before it goes to the cutter.
 
-Upload (or drag in) an SVG and it's drawn over a 1 mm grid with a darker line every 10 mm and a heavier one every 100 mm. Zoom, pan and measure to see whether the drawing is really the size it's supposed to be.
+Upload (or drag in) an SVG and it's drawn over a 1 mm grid with a darker line every 10 mm and a heavier one every 100 mm. Zoom, pan and measure to see whether the drawing is really the size it's supposed to be, and switch on **Caution** to find narrow features that can catch fire on the cutter.
 
 No build step, no dependencies, no backend. It's one `index.html` that runs entirely in the browser.
 
@@ -32,9 +32,13 @@ Grid levels drop out as you zoom out, once their lines would be closer than a fe
 | --- | --- | --- | --- |
 | Zoom | Scroll over the drawing | Pinch | `+` / `-` |
 | Pan | Drag | Drag | — |
-| Fit to view | **Fit** button | **Fit** button | `F` or `0` |
+| Fit whole drawing | **Fit all** button | **Fit all** button | `F` or `0` |
+| Fill the view with its width | **Fit width** button | **Fit width** button | `W` |
 | Show/hide grid | **Grid** button | | `G` |
+| Caution areas | **Caution** button | | `C` |
 | Measure | **Measure** button, then click two points | | `M` |
+
+Shadow box exports are tall, narrow strips of panels, so **Fit all** leaves them a sliver in a wide window — **Fit width** fills the view with the drawing's width and lets you pan down through the panels.
 
 **Contrast** swaps the file's own colours (Tinkercad exports near-invisible 0.001 mm red hairlines) for high-contrast lines at a fixed on-screen width, so the drawing stays visible at any zoom. Turn it off to see the file's real colours.
 
@@ -46,16 +50,33 @@ Readouts: cursor position in mm (bottom left), a scale bar (bottom right) and th
 
 **File contents** — how many shapes, how many separate outlines (each `M` in a path starts a new one, so a four-panel shadow box reads as four or more), the stroke colours declared in the file, and the file size.
 
-**Checks** — plain-language notes on things worth a second look before cutting:
+**Checks** — short verdicts on things worth a second look before cutting: whether the units are real millimetres, shapes outside the document edge, fill colours (a cutter only cuts outlines), live text that needs converting to outlines, embedded images, and a one-line summary of the caution areas below.
 
-- whether the file's units are real millimetres
-- shapes sitting outside the document edge
-- hairline strokes (expected and correct for a Tinkercad laser export)
-- fill colours, which a cutter ignores — only outlines are cut
-- live text, which must be converted to outlines before cutting
-- embedded images, which aren't cut lines
+There is deliberately no "hairline strokes OK" line. Hairlines are the normal output of the export students were told to do, and a check that passes on every correct file teaches them to skim the panel.
+
+**Caution areas** — see below. Appears when the mode is on.
 
 These are advisory. The viewer never modifies the file, and it isn't a substitute for the cutter's own software.
+
+## Caution areas
+
+Narrow features cook. Two cuts a couple of millimetres apart leave a ribbon of material with too little mass to carry the heat away, and the second cut goes into stock the first one already warmed; on corrugated the ribbon can curl off the bed and lose its heat sink entirely. Mesh, netting and hatching are the usual culprits.
+
+What matters is not the closest approach anywhere — a triangle tip is fine — but **how far the geometry runs close to itself**. So the viewer samples every path, gives each sample its distance to non-adjacent geometry, and flags a stretch only where that distance stays both small *and* roughly constant. A taper opens out quickly and is left alone; a slot, a mesh bar or a thin ribbon does not and is highlighted.
+
+Because it measures between cut *lines*, it catches thin solids and narrow gaps alike — they are the same geometry seen from either side.
+
+Defaults match the classroom rule of "no solids or gaps under 4 mm", treated as a soft limit:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Gap | 4 mm | flag anything closer than this |
+| Run | 6 mm | ...but only if it stays close for at least this far |
+| — | under 3.5 mm | shown red as too narrow, rather than amber for borderline |
+
+Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard. Each area is listed worst-first with its tightest measurement and how long it runs; click one to zoom to it.
+
+**What it can't know.** This is geometry, not a thermal model. It knows nothing about your material, thickness, power, speed, air assist, number of passes, or the order the cutter takes the paths in — and cut order strongly affects heat build-up. Engraved and rastered regions are a different risk it doesn't model at all. A clear result means "worth a second look passed", never "safe to cut". Watch the machine.
 
 ## Running it locally
 
