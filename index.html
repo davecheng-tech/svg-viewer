@@ -1184,7 +1184,8 @@
 
     const ppm = pxPerMM();
     const target = ppm * factor;
-    const clamped = Math.min(600, Math.max(0.02, target));
+    // Past about 100 px/mm the rendering goes strange, so stop there.
+    const clamped = Math.min(100, Math.max(0.02, target));
     const newW = stageSize().w / clamped;
     const newH = newW * (stageSize().h / stageSize().w);
 
