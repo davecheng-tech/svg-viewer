@@ -970,8 +970,10 @@
       const pl = document.createElementNS(SVG_NS, 'polyline');
       pl.setAttribute('points', r.pts.map(pt => pt[0].toFixed(3) + ',' + pt[1].toFixed(3)).join(' '));
       pl.setAttribute('class', 'caution ' + r.severity);
-      // widen the highlight with the feature so the hot area reads as an area
-      pl.setAttribute('stroke-width', Math.max(1.8, Math.min(r.worst + 1.4, 6)));
+      // One width for every area. Sizing the band by the gap made the tightest
+      // areas the thinnest marks, so the least dangerous ones drew the eye --
+      // severity belongs in the colour, and the band is just a highlighter.
+      pl.setAttribute('stroke-width', 2.5);
       layer.appendChild(pl);
     });
   }
