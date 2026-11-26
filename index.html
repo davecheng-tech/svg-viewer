@@ -282,7 +282,6 @@
   .runs .soft .dot{background:var(--caution-soft);}
   .runs .size{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600;}
   .runs .of{color:var(--text-dim);margin-left:auto;font-family:'IBM Plex Mono',ui-monospace,monospace;}
-  .note{font-size:12.5px;color:var(--text-dim);line-height:1.5;margin:10px 0 0;}
 
   .panels{
     display:grid;
@@ -428,7 +427,6 @@
       <div class="panel hidden" id="cautionPanel">
         <h3>Caution areas</h3>
         <ul class="runs" id="runs"></ul>
-        <p class="note" id="cautionNote"></p>
       </div>
     </div>
   </section>
@@ -980,13 +978,17 @@
     });
   }
 
+  // Students read this panel, so it speaks in words. The measurements behind
+  // them are still what drives the colours.
+  const SEVERITY = {hard: 'Very close', soft: 'Close'};
+
   function cautionWord(){
     const hard = cautionRuns.filter(r => r.severity === 'hard').length;
     const soft = cautionRuns.length - hard;
-    if(!cautionRuns.length) return 'Nothing closer than ' + fmt(CAUTION.gap) + ' mm for ' + fmt(CAUTION.minRun) + ' mm or more.';
+    if(!cautionRuns.length) return 'No caution areas';
     const bits = [];
-    if(hard) bits.push(hard + ' under ' + fmt(CAUTION.hard) + ' mm');
-    if(soft) bits.push(soft + ' borderline');
+    if(hard) bits.push(hard + ' very close');
+    if(soft) bits.push(soft + ' close');
     return cautionRuns.length + ' caution area' + (cautionRuns.length === 1 ? '' : 's') + ' — ' + bits.join(', ');
   }
 
@@ -994,16 +996,16 @@
     $('cautionSum').textContent = cautionWord();
     const list = $('runs');
     list.textContent = '';
-    cautionRuns.slice(0, 12).forEach(r => {
+    cautionRuns.slice(0, 12).forEach((r, i) => {
       const li = document.createElement('li');
       li.className = r.severity;
       const btn = document.createElement('button');
       btn.type = 'button';
       const dot = document.createElement('span'); dot.className = 'dot';
       const size = document.createElement('span'); size.className = 'size';
-      size.textContent = (r.worst < 0.1 ? '<0.1' : fmt(r.worst, 1)) + ' mm';
+      size.textContent = SEVERITY[r.severity];
       const of = document.createElement('span'); of.className = 'of';
-      of.textContent = 'over ' + fmt(r.len, 0) + ' mm';
+      of.textContent = 'area ' + (i + 1);
       btn.append(dot, size, of);
       btn.onclick = () => zoomToRun(r);
       li.appendChild(btn);
@@ -1016,13 +1018,9 @@
     }
     if(!cautionRuns.length){
       const li = document.createElement('li');
-      li.textContent = cautionWord();
+      li.textContent = 'Nothing too close together';
       list.appendChild(li);
     }
-    // Kept long-ish on purpose: this is a safety caveat, not a restatement of
-    // something already on screen. Trim it to nothing and a clean result starts
-    // reading as "safe to cut".
-    $('cautionNote').textContent = 'Geometry only — it can\'t know your material, power or cut order. Watch the machine.';
     drawCaution();
   }
 
@@ -1086,7 +1084,7 @@
     const span = document.createElement('span');
     span.textContent = cautionRuns.length
       ? cautionWord() + (cautionOn ? '' : '. Turn on Caution to see where')
-      : 'Nothing narrower than ' + fmt(CAUTION.gap) + ' mm';
+      : 'Nothing too close together';
     li.append(tag, span);
     ul.appendChild(li);
   }

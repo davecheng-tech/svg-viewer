@@ -72,11 +72,13 @@ Defaults match the classroom rule of "no solids or gaps under 4 mm", treated as 
 | --- | --- | --- |
 | Gap | 4 mm | flag anything closer than this |
 | Run | 6 mm | ...but only if it stays close for at least this far |
-| — | under 3.5 mm | shown red as too narrow, rather than amber for borderline |
+| — | under 3.5 mm | **Very close** (red) rather than **Close** (amber) |
 
-Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard. Each area is listed worst-first with its tightest measurement and how long it runs; click one to zoom to it.
+Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard.
 
-**What it can't know.** This is geometry, not a thermal model. It knows nothing about your material, thickness, power, speed, air assist, number of passes, or the order the cutter takes the paths in — and cut order strongly affects heat build-up. Engraved and rastered regions are a different risk it doesn't model at all. A clear result means "worth a second look passed", never "safe to cut". Watch the machine.
+The panel itself shows no measurements — students get a numbered list of areas labelled **Very close** or **Close**, worst first, and clicking one zooms to it. The millimetres are what drive the colours, but a student doesn't need to read "1.2 mm over 9 mm" to know to go and fix it; the two editable thresholds above are the teacher-facing control.
+
+**What it can't know** (deliberately kept here rather than in front of students, where it was just noise): this is geometry, not a thermal model. It knows nothing about material, thickness, power, speed, air assist, number of passes, or the order the cutter takes the paths in — and cut order strongly affects heat build-up. Engraved and rastered regions are a different risk it doesn't model at all. A clear result means "worth a second look passed", never "safe to cut". Supervise the machine.
 
 ## Running it locally
 
