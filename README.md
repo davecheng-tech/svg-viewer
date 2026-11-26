@@ -68,6 +68,8 @@ Because it measures between cut *lines*, it catches thin solids and narrow gaps 
 
 "Opens out quickly" is judged on each side of a point separately, not across it. A centred measurement is zero at the tip of a V — the gap widens by the same amount in both directions — so every taper tip would read as perfectly parallel. That mistake is invisible at a long minimum run and floods the panel at a short one.
 
+The comparison looks the same distance along the outline each way, staying inside that subpath and wrapping round if it is closed. A neighbouring point with no match at all counts as the full threshold rather than as unknown: nothing nearby means the gap is opening out, which is the opposite of a reason to flag it.
+
 Defaults match the classroom rule of "no solids or gaps under 4 mm", treated as a soft limit:
 
 | Setting | Default | Meaning |

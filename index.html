@@ -915,16 +915,36 @@
     const flagged = new Uint8Array(n);
     for(let i = 0; i < n; i++){
       if(!(gap[i] < CAUTION.gap)) continue;
-      const a = Math.max(0, i - win), b = Math.min(n - 1, i + win);
-      if(a === i || b === i || SUB[a] !== SUB[i] || SUB[b] !== SUB[i] || !isFinite(gap[a]) || !isFinite(gap[b])){
-        flagged[i] = 1;
-        continue;
+      const inf = info[SUB[i]];
+      if(!inf) continue;
+      const count = inf.last - inf.first + 1;
+      if(count < win * 2 + 1) continue;   // too little outline to judge
+
+      // Look the same distance along the outline each way, staying inside this
+      // subpath and wrapping round if it is closed.
+      let a, b, da = win, db = win;
+      if(inf.closed){
+        a = inf.first + ((i - inf.first - win + count) % count);
+        b = inf.first + ((i - inf.first + win) % count);
+      }else{
+        a = Math.max(inf.first, i - win);
+        b = Math.min(inf.last, i + win);
+        da = i - a;
+        db = b - i;
+        if(da === 0 || db === 0) continue;   // at an open end there is nothing to compare
       }
+
+      // A neighbour with no match at all is not "unknown", it is wide open:
+      // treating it as the full threshold makes the gap read as opening out
+      // fast, which is exactly what it is doing.
+      const ga = isFinite(gap[a]) ? gap[a] : CAUTION.gap;
+      const gb = isFinite(gap[b]) ? gap[b] : CAUTION.gap;
+
       // Both sides have to be flat, measured separately. A centred difference
       // is zero at the tip of a taper -- the gap widens by the same amount
       // each way -- so every point of a V would read as perfectly parallel.
-      const left = Math.abs(gap[i] - gap[a]) / ((i - a) * step);
-      const right = Math.abs(gap[b] - gap[i]) / ((b - i) * step);
+      const left = Math.abs(gap[i] - ga) / (da * step);
+      const right = Math.abs(gb - gap[i]) / (db * step);
       if(Math.max(left, right) <= CAUTION.flat) flagged[i] = 1;
     }
 
