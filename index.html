@@ -329,7 +329,7 @@
 
   <header class="top">
     <h1>Laser Cutter SVG Viewer</h1>
-    <p>Check your Tinkercad export against a millimetre grid. Nothing is uploaded.</p>
+    <p>Check your Tinkercad export against a millimetre grid.</p>
   </header>
 
   <!-- ============ upload ============ -->
@@ -342,8 +342,6 @@
       <div class="steps">
         <strong>Exporting from Tinkercad:</strong> open your design, then
         <span class="mono">Export &rsaquo; For Lasercutting &rsaquo; SVG</span>.
-        The download lands in your Downloads folder with a name like
-        <span class="mono">Shadow Box 110 x 90.svg</span>.
       </div>
     </div>
     <div id="uploadErr" class="err hidden"></div>
@@ -360,7 +358,7 @@
       <button class="btn" id="fit" title="Fit the whole drawing (F)">Fit all</button>
       <button class="btn" id="fitWidth" title="Fill the view with the drawing's width (W)">Fit width</button>
       <button class="btn on" id="toggleGrid" title="Show/hide grid (G)">Grid</button>
-      <button class="btn on" id="toggleColour" title="Use high-contrast lines instead of the file's own colours">Contrast</button>
+      <button class="btn" id="toggleColour" title="Show the file's own colours — Tinkercad exports near-invisible red hairlines">Original colours</button>
       <button class="btn" id="toggleCaution" title="Highlight narrow gaps and thin ribbons (C)">Caution</button>
       <button class="btn" id="toggleMeasure" title="Measure between two points (M)">Measure</button>
       <button class="btn" id="newFile">New file</button>
@@ -1309,10 +1307,14 @@
     $('toggleGrid').classList.toggle('on', showGrid);
     drawGrid();
   };
+  // Lit means "showing the file's own colours". The default is unlit: Tinkercad
+  // writes 0.001mm red hairlines that render as nothing, so the readable
+  // high-contrast view has to be what you get on opening a file. Naming the
+  // button for the state it switches TO keeps lit meaning "not the usual view".
   $('toggleColour').onclick = () => {
-    const on = !art.classList.contains('recolour');
-    art.classList.toggle('recolour', on);
-    $('toggleColour').classList.toggle('on', on);
+    const original = !$('toggleColour').classList.contains('on');
+    $('toggleColour').classList.toggle('on', original);
+    art.classList.toggle('recolour', !original);
   };
   $('toggleCaution').onclick = () => setCaution(!cautionOn);
   $('cautionGap').oninput = cautionSettingsChanged;

@@ -40,7 +40,7 @@ Grid levels drop out as you zoom out, once their lines would be closer than a fe
 
 Shadow box exports are tall, narrow strips of panels, so **Fit all** leaves them a sliver in a wide window — **Fit width** fills the view with the drawing's width and lets you pan down through the panels.
 
-**Contrast** swaps the file's own colours (Tinkercad exports near-invisible 0.001 mm red hairlines) for high-contrast lines at a fixed on-screen width, so the drawing stays visible at any zoom. Turn it off to see the file's real colours.
+**Original colours** shows the file's own colours. It is off by default, because Tinkercad exports 0.001 mm red hairlines that render as nothing at all: the default view redraws every line dark at a fixed on-screen width, so the drawing stays visible at any zoom. The button is named for the state it switches *to*, so a lit button always means "not the usual view".
 
 Readouts: cursor position in mm (bottom left), a scale bar (bottom right) and the current zoom in px/mm (toolbar). The dashed tan rectangle is the document edge; the dashed orange one is the bounding box of the actual artwork.
 
