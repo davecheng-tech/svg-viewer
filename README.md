@@ -42,7 +42,7 @@ Shadow box exports are tall, narrow strips of panels, so **Fit all** leaves them
 
 **Contrast** switches between the two line styles. Unlit — the default — redraws every line dark at a fixed on-screen width, which a file has to open in because Tinkercad exports 0.001 mm red hairlines that render as nothing at all. Lit shows the file's own bright red. Lit is the loud state, so the button reads the same way round as Grid and Caution.
 
-Readouts: cursor position in mm (bottom left), a scale bar (bottom right) and the current zoom in px/mm (toolbar). The dashed tan rectangle is the document edge; the dashed orange one is the bounding box of the actual artwork.
+Readouts: cursor position in mm (bottom left), a scale bar (bottom right) and the current zoom in px/mm (toolbar).
 
 ## The panels
 

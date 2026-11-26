@@ -29,7 +29,6 @@
     --grid-bold:#7c90a8;
     --axis:#6f7f96;
     --art:#15314f;
-    --doc-edge:#b9a48a;
     --measure:#0f7b8a;
     --caution-hard:#d93a2b;
     --caution-soft:#e0920c;
@@ -56,7 +55,6 @@
       --grid-bold:#4f6480;
       --axis:#5f748f;
       --art:#9fd0ff;
-      --doc-edge:#6a5a45;
       --measure:#4fd0e0;
       --caution-hard:#ff6a5a;
       --caution-soft:#ffb454;
@@ -83,7 +81,6 @@
     --grid-bold:#4f6480;
     --axis:#5f748f;
     --art:#9fd0ff;
-    --doc-edge:#6a5a45;
     --measure:#4fd0e0;
     --caution-hard:#ff6a5a;
     --caution-soft:#ffb454;
@@ -131,7 +128,7 @@
     background:var(--panel-2);
     color:var(--text);
     border-radius:10px;
-    padding:9px 14px;
+    padding:9px 12px;
     cursor:pointer;
   }
   .btn:hover{border-color:var(--accent);}
@@ -146,20 +143,20 @@
     display:flex;
     flex-wrap:wrap;
     align-items:center;
-    gap:8px;
+    gap:7px;
     margin-bottom:12px;
   }
-  .bar .spacer{flex:1 1 auto;}
   .filename{
+    flex:1 1 0;
+    min-width:3ch;
     font-size:14px;
     font-weight:600;
-    max-width:36ch;
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
   }
   .zoomread{
-    min-width:7.5ch;
+    min-width:7ch;
     text-align:center;
     font-size:13px;
     color:var(--text-dim);
@@ -186,8 +183,6 @@
   #gridBold{stroke:var(--grid-bold);}
   #axes{stroke:var(--axis);}
   .gridline{fill:none;stroke-width:1;vector-effect:non-scaling-stroke;}
-  #docEdge{fill:none;stroke:var(--doc-edge);stroke-width:1.5;stroke-dasharray:7 5;vector-effect:non-scaling-stroke;}
-  #bboxEdge{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 4;vector-effect:non-scaling-stroke;}
   #art *{vector-effect:non-scaling-stroke;}
   /* Tinkercad exports 0.001mm hairlines, which render as nothing: give every
      line a fixed on-screen width that does not change with zoom. */
@@ -319,7 +314,6 @@
   }
   footer.foot{margin-top:26px;color:var(--text-dim);font-size:12.5px;}
   @media (max-width:560px){
-    .filename{max-width:18ch;}
     #stage{height:62vh;}
   }
 </style>
@@ -351,7 +345,6 @@
   <section id="screenView" class="hidden">
     <div class="bar">
       <span class="filename mono" id="fname">file.svg</span>
-      <span class="spacer"></span>
       <button class="btn icon" id="zoomOut" title="Zoom out (−)">&minus;</button>
       <span class="zoomread mono" id="zoomRead">1.00 px/mm</span>
       <button class="btn icon" id="zoomIn" title="Zoom in (+)">&plus;</button>
@@ -381,10 +374,8 @@
           <path id="gridBold" class="gridline"></path>
           <path id="axes" class="gridline"></path>
         </g>
-        <rect id="docEdge"></rect>
         <g id="cautionLayer"></g>
         <g id="art" class="recolour"></g>
-        <rect id="bboxEdge" class="hidden"></rect>
         <g id="measureLayer"></g>
       </svg>
       <div class="overlay readout">
@@ -440,8 +431,6 @@
 
   const stage = $('stage');
   const art = $('art');
-  const docEdge = $('docEdge');
-  const bboxEdge = $('bboxEdge');
   const measureLayer = $('measureLayer');
 
   // ---- view state (viewBox is in millimetres) ----
@@ -565,31 +554,11 @@
 
     $('fname').textContent = name;
     describe(g, {unitNote, bytes, sx, sy});
-    showView();
     fit();
     cautionReady = false;
     analyseCaution();
     addCautionCheck();
     if(cautionOn) renderCaution();
-  }
-
-  function showView(){
-    if(docRect){
-      docEdge.setAttribute('x', docRect.x);
-      docEdge.setAttribute('y', docRect.y);
-      docEdge.setAttribute('width', docRect.w);
-      docEdge.setAttribute('height', docRect.h);
-      docEdge.classList.remove('hidden');
-    }else{
-      docEdge.classList.add('hidden');
-    }
-    if(artBox){
-      bboxEdge.setAttribute('x', artBox.x);
-      bboxEdge.setAttribute('y', artBox.y);
-      bboxEdge.setAttribute('width', artBox.w);
-      bboxEdge.setAttribute('height', artBox.h);
-      bboxEdge.classList.remove('hidden');
-    }
   }
 
   // ================= stats & checks =================
