@@ -695,7 +695,8 @@
   // narrow gaps alike — they're the same geometry seen from either side.
   const CAUTION = {
     gap: 4,          // flag anything closer than this, in mm (teacher's rule)
-    minRun: 6,       // ...but only if it stays close for this long
+    minRun: 6,       // ...but only if it stays close for this long, at that gap
+    minShort: 1.5,   // tighter gaps count sooner; never below this
     hard: 3.5,       // below this it's too narrow rather than borderline
     flat: 0.35,      // gap may open by at most this much per mm of travel
     ratio: 1.45,     // reject matches that are just further along the same line
@@ -915,11 +916,16 @@
     for(let i = 0; i < n; i++){
       if(!(gap[i] < CAUTION.gap)) continue;
       const a = Math.max(0, i - win), b = Math.min(n - 1, i + win);
-      if(SUB[a] !== SUB[i] || SUB[b] !== SUB[i] || !isFinite(gap[a]) || !isFinite(gap[b])){
+      if(a === i || b === i || SUB[a] !== SUB[i] || SUB[b] !== SUB[i] || !isFinite(gap[a]) || !isFinite(gap[b])){
         flagged[i] = 1;
         continue;
       }
-      if(Math.abs(gap[b] - gap[a]) / ((b - a) * step) <= CAUTION.flat) flagged[i] = 1;
+      // Both sides have to be flat, measured separately. A centred difference
+      // is zero at the tip of a taper -- the gap widens by the same amount
+      // each way -- so every point of a V would read as perfectly parallel.
+      const left = Math.abs(gap[i] - gap[a]) / ((i - a) * step);
+      const right = Math.abs(gap[b] - gap[i]) / ((b - i) * step);
+      if(Math.max(left, right) <= CAUTION.flat) flagged[i] = 1;
     }
 
     // Join flagged samples into runs, bridging short breaks.
@@ -934,15 +940,19 @@
       }
       j = last;
       const len = (j - i) * step;
-      if(len >= CAUTION.minRun){
-        let worst = Infinity;
-        const pts = [];
-        const every = Math.max(1, Math.round(0.5 / step));
-        for(let k = i; k <= j; k++){
-          if(gap[k] < worst) worst = gap[k];
-          if((k - i) % every === 0 || k === j) pts.push([X[k], Y[k]]);
-        }
-        if(pts.length > 1) cautionRuns.push({len, worst, pts, from: i, to: j, sub: SUB[i], severity: worst < CAUTION.hard ? 'hard' : 'soft'});
+      let worst = Infinity;
+      const pts = [];
+      const every = Math.max(1, Math.round(0.5 / step));
+      for(let k = i; k <= j; k++){
+        if(gap[k] < worst) worst = gap[k];
+        if((k - i) % every === 0 || k === j) pts.push([X[k], Y[k]]);
+      }
+      // How much of it there has to be before it counts, scaled by how tight it
+      // is. Long sustained proximity is what cooks the material, but a 1mm neck
+      // is weak however short it is -- it just snaps.
+      const need = Math.max(CAUTION.minShort, CAUTION.minRun * (worst / CAUTION.gap));
+      if(len >= need && pts.length > 1){
+        cautionRuns.push({len, worst, pts, from: i, to: j, sub: SUB[i], severity: worst < CAUTION.hard ? 'hard' : 'soft'});
       }
       i = j + 1;
     }
@@ -985,7 +995,7 @@
   function cautionWord(){
     const hard = cautionRuns.filter(r => r.severity === 'hard').length;
     const soft = cautionRuns.length - hard;
-    if(!cautionRuns.length) return 'No caution areas';
+    if(!cautionRuns.length) return 'No caution areas at these settings';
     const bits = [];
     if(hard) bits.push(hard + ' very close');
     if(soft) bits.push(soft + ' close');
@@ -1018,7 +1028,7 @@
     }
     if(!cautionRuns.length){
       const li = document.createElement('li');
-      li.textContent = 'Nothing too close together';
+      li.textContent = 'Nothing flagged at these settings';
       list.appendChild(li);
     }
     drawCaution();
@@ -1084,7 +1094,7 @@
     const span = document.createElement('span');
     span.textContent = cautionRuns.length
       ? cautionWord() + (cautionOn ? '' : '. Turn on Caution to see where')
-      : 'Nothing too close together';
+      : 'No caution areas at these settings';
     li.append(tag, span);
     ul.appendChild(li);
   }

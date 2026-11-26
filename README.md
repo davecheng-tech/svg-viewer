@@ -66,13 +66,17 @@ What matters is not the closest approach anywhere — a triangle tip is fine —
 
 Because it measures between cut *lines*, it catches thin solids and narrow gaps alike — they are the same geometry seen from either side.
 
+"Opens out quickly" is judged on each side of a point separately, not across it. A centred measurement is zero at the tip of a V — the gap widens by the same amount in both directions — so every taper tip would read as perfectly parallel. That mistake is invisible at a long minimum run and floods the panel at a short one.
+
 Defaults match the classroom rule of "no solids or gaps under 4 mm", treated as a soft limit:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Gap | 4 mm | flag anything closer than this |
-| Run | 6 mm | ...but only if it stays close for at least this far |
+| Run | 6 mm | ...but only if it stays close for at least this far, *at that gap* |
 | — | under 3.5 mm | **Very close** (red) rather than **Close** (amber) |
+
+**The length needed scales with how tight the gap is**, as `Run × (gap ÷ Gap)`, never below 1.5 mm. A 4 mm gap has to run the full 6 mm to count; a 1 mm one counts after 1.5 mm. That is because two different failure modes are in play. Heat needs *sustained* proximity — a long thin ribbon cooks. Fragility doesn't: a 1 mm neck snaps however short it is, and the cutter may well take one side of it, travel away, and come back cool, so it never burns at all. A fixed length rule catches the first and misses the second.
 
 Both are editable in the toolbar, since the right number depends on the material: a 1 mm ribbon in 3 mm corrugated is far worse than in 1.5 mm greyboard.
 
